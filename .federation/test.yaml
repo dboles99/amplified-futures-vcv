@@ -1,0 +1,24 @@
+# The tests that run after every push. Any runner that reads GitHub's workflow format can use it.
+# The core tests only: the plugin itself needs the Rack SDK. The compiler comes from pip.
+name: Tests
+on: workflow_dispatch
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: install
+        run: |
+          python -m venv "$HOME/venv"
+          "$HOME/venv/bin/pip" -q --disable-pip-version-check --no-cache-dir install ziglang
+          printf '#!/bin/sh\nexec "%s" -m ziglang c++ "$@"\n' "$HOME/venv/bin/python" > "$HOME/venv/bin/zig-c++"
+          chmod +x "$HOME/venv/bin/zig-c++"
+      - name: test
+        run: |
+          . "$HOME/venv/bin/activate"
+          cd tests
+          for test in test_*.cpp; do
+            echo "== $test"
+            zig-c++ -std=c++11 -O2 -Wall -Wextra -o "$HOME/test" "$test"
+            "$HOME/test"
+          done
